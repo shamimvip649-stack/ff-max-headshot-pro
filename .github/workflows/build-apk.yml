@@ -1,4 +1,3 @@
-
 name: Build FF MAX HEADSHOT PRO APK
 
 on:
@@ -10,7 +9,6 @@ on:
 jobs:
   build:
     runs-on: ubuntu-latest
-
     steps:
       - name: Checkout source
         uses: actions/checkout@v5
@@ -30,6 +28,9 @@ jobs:
 
       - name: Install dependencies
         run: flutter pub get
+
+      - name: Generate Android app icon
+        run: dart run flutter_launcher_icons
 
       - name: Build release APK
         run: flutter build apk --release
