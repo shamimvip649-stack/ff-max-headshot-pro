@@ -1,3 +1,5 @@
+import 'dart:async';
+import 'dart:math' as math;
 import 'package:flutter/material.dart';
 
 void main() => runApp(const FFMaxApp());
@@ -33,9 +35,13 @@ class _HomePageState extends State<HomePage> {
   final names = ['General', 'Red Dot', '2x Scope', '4x Scope', 'Sniper Scope', 'Free Look'];
   final values = [95.0, 90.0, 85.0, 80.0, 55.0, 75.0];
 
+  void openPage(Widget page) {
+    Navigator.push(context, MaterialPageRoute(builder: (_) => page));
+  }
+
   @override
   Widget build(BuildContext context) {
-    final pages = [home(), settings(), training(), premium()];
+    final pages = [home(), settings(), const AimTrainingPage(), premium()];
     return Scaffold(
       appBar: AppBar(
         backgroundColor: bg,
@@ -90,17 +96,29 @@ class _HomePageState extends State<HomePage> {
           ),
         ])),
         const SizedBox(height: 14),
-        card(const Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-          Icon(Icons.sports_esports, color: red, size: 35), SizedBox(height: 10),
-          Text('HEADSHOT TRAINING', style: TextStyle(fontSize: 19)),
-          Text('Practice aim control and improve accuracy.'),
-        ])),
-        const SizedBox(height: 14),
-        card(const Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-          Icon(Icons.phone_android, color: red, size: 35), SizedBox(height: 10),
-          Text('DEVICE GUIDE', style: TextStyle(fontSize: 19)),
-          Text('Explore DPI and HUD setup guidance.'),
-        ])),
+        InkWell(
+          borderRadius: BorderRadius.circular(15),
+          onTap: () => openPage(const AimTrainingPage()),
+          child: card(const Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+            Icon(Icons.sports_esports, color: red, size: 35), SizedBox(height: 10),
+            Text('HEADSHOT TRAINING', style: TextStyle(fontSize: 19, fontWeight: FontWeight.bold)),
+            Text('Tap here to start a 30-second aim and accuracy practice.'),
+            SizedBox(height: 8),
+            Row(children: [Text('START TRAINING', style: TextStyle(color: red, fontWeight: FontWeight.bold)), Spacer(), Icon(Icons.arrow_forward, color: red)]),
+          ])),
+        ),
+        const SizedBox(height: 6),
+        InkWell(
+          borderRadius: BorderRadius.circular(15),
+          onTap: () => openPage(const DeviceGuidePage()),
+          child: card(const Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+            Icon(Icons.phone_android, color: red, size: 35), SizedBox(height: 10),
+            Text('DEVICE GUIDE', style: TextStyle(fontSize: 19, fontWeight: FontWeight.bold)),
+            Text('Open DPI, sensitivity and HUD setup guidance.'),
+            SizedBox(height: 8),
+            Row(children: [Text('OPEN DEVICE GUIDE', style: TextStyle(color: red, fontWeight: FontWeight.bold)), Spacer(), Icon(Icons.arrow_forward, color: red)]),
+          ])),
+        ),
       ]);
 
   Widget settings() => ListView(padding: const EdgeInsets.all(16), children: [
@@ -117,20 +135,6 @@ class _HomePageState extends State<HomePage> {
                 onChanged: (v) => setState(() => values[i] = v)),
           ])),
       ]);
-
-  Widget training() => ListView(padding: const EdgeInsets.all(16), children: [
-        const Text('AIM TRAINING', style: TextStyle(color: red, fontSize: 23, fontWeight: FontWeight.bold)),
-        const SizedBox(height: 15),
-        trainingCard('01', 'Target Tracking', 'Practice following moving targets.'),
-        trainingCard('02', 'Drag Control', 'Practice smooth upward finger movement.'),
-        trainingCard('03', 'Reaction Practice', 'Improve your reaction and target focus.'),
-        trainingCard('04', 'Accuracy Practice', 'Practice controlled and consistent aiming.'),
-      ]);
-
-  Widget trainingCard(String number, String title, String desc) => card(ListTile(
-        leading: CircleAvatar(backgroundColor: red, child: Text(number, style: const TextStyle(color: Colors.white))),
-        title: Text(title), subtitle: Text(desc),
-      ));
 
   Widget premium() => ListView(padding: const EdgeInsets.all(16), children: [
         const Text('PREMIUM MEMBERSHIP', style: TextStyle(color: red, fontSize: 23, fontWeight: FontWeight.bold)),
@@ -157,5 +161,187 @@ class _HomePageState extends State<HomePage> {
           border: Border.all(color: red.withOpacity(.25)),
         ),
         child: child,
+      );
+}
+
+class AimTrainingPage extends StatefulWidget {
+  const AimTrainingPage({super.key});
+  @override
+  State<AimTrainingPage> createState() => _AimTrainingPageState();
+}
+
+class _AimTrainingPageState extends State<AimTrainingPage> {
+  final math.Random random = math.Random();
+  Timer? timer;
+  int secondsLeft = 30;
+  int hits = 0;
+  int attempts = 0;
+  bool running = false;
+  bool finished = false;
+  double targetX = .5;
+  double targetY = .5;
+  DateTime targetShownAt = DateTime.now();
+  int reactionTotalMs = 0;
+
+  double get accuracy => attempts == 0 ? 0 : hits / attempts * 100;
+  double get averageReaction => hits == 0 ? 0 : reactionTotalMs / hits;
+
+  void start() {
+    timer?.cancel();
+    setState(() {
+      secondsLeft = 30;
+      hits = 0;
+      attempts = 0;
+      reactionTotalMs = 0;
+      running = true;
+      finished = false;
+      moveTarget();
+    });
+    timer = Timer.periodic(const Duration(seconds: 1), (t) {
+      if (!mounted) return;
+      if (secondsLeft <= 1) {
+        t.cancel();
+        setState(() { secondsLeft = 0; running = false; finished = true; });
+      } else {
+        setState(() => secondsLeft--);
+      }
+    });
+  }
+
+  void moveTarget() {
+    targetX = .08 + random.nextDouble() * .78;
+    targetY = .08 + random.nextDouble() * .72;
+    targetShownAt = DateTime.now();
+  }
+
+  void hitTarget() {
+    if (!running) return;
+    setState(() {
+      attempts++;
+      hits++;
+      reactionTotalMs += DateTime.now().difference(targetShownAt).inMilliseconds;
+      moveTarget();
+    });
+  }
+
+  @override
+  void dispose() {
+    timer?.cancel();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) => Scaffold(
+        appBar: AppBar(title: const Text('HEADSHOT TRAINING'), backgroundColor: bg),
+        body: ListView(padding: const EdgeInsets.all(16), children: [
+          Row(children: [
+            _stat('TIME', '$secondsLeft s'),
+            _stat('HITS', '$hits'),
+            _stat('ACCURACY', '${accuracy.toStringAsFixed(0)}%'),
+          ]),
+          const SizedBox(height: 16),
+          const Text('30-SECOND TARGET PRACTICE',
+              style: TextStyle(color: red, fontWeight: FontWeight.bold, fontSize: 20)),
+          const SizedBox(height: 8),
+          const Text('Press START, then tap the red target as quickly and accurately as you can.'),
+          const SizedBox(height: 14),
+          Container(
+            height: 340,
+            decoration: BoxDecoration(color: const Color(0xFF191919), borderRadius: BorderRadius.circular(16),
+                border: Border.all(color: red.withOpacity(.5))),
+            child: LayoutBuilder(builder: (context, constraints) {
+              return Stack(children: [
+                const Center(child: Text('AIM PRACTICE AREA', style: TextStyle(color: Colors.white24, letterSpacing: 2))),
+                if (running)
+                  Positioned(
+                    left: targetX * (constraints.maxWidth - 58),
+                    top: targetY * (constraints.maxHeight - 58),
+                    child: GestureDetector(
+                      onTap: hitTarget,
+                      child: Container(
+                        width: 58, height: 58,
+                        decoration: BoxDecoration(shape: BoxShape.circle, color: red.withOpacity(.18),
+                            border: Border.all(color: red, width: 3)),
+                        child: const Icon(Icons.gps_fixed, color: red, size: 32),
+                      ),
+                    ),
+                  ),
+                if (!running)
+                  Center(child: Text(finished ? 'PRACTICE COMPLETE' : 'READY TO PRACTICE',
+                      style: const TextStyle(color: Colors.white70, fontWeight: FontWeight.bold))),
+              ]);
+            }),
+          ),
+          const SizedBox(height: 16),
+          SizedBox(height: 50, child: ElevatedButton(
+            style: ElevatedButton.styleFrom(backgroundColor: red, foregroundColor: Colors.white),
+            onPressed: running ? null : start,
+            child: Text(finished ? 'PRACTICE AGAIN' : 'START 30-SECOND PRACTICE'),
+          )),
+          if (finished) ...[
+            const SizedBox(height: 18),
+            _result('Hits', '$hits'),
+            _result('Accuracy', '${accuracy.toStringAsFixed(1)}%'),
+            _result('Average reaction', hits == 0 ? '—' : '${averageReaction.toStringAsFixed(0)} ms'),
+          ],
+        ]),
+      );
+
+  Widget _stat(String label, String value) => Expanded(child: Container(
+        margin: const EdgeInsets.only(right: 6), padding: const EdgeInsets.all(12),
+        decoration: BoxDecoration(color: panel, borderRadius: BorderRadius.circular(12)),
+        child: Column(children: [
+          Text(label, style: const TextStyle(color: Colors.white60, fontSize: 11)),
+          const SizedBox(height: 5),
+          Text(value, style: const TextStyle(color: red, fontWeight: FontWeight.bold, fontSize: 18)),
+        ]),
+      ));
+
+  Widget _result(String label, String value) => ListTile(
+        title: Text(label), trailing: Text(value, style: const TextStyle(color: red, fontWeight: FontWeight.bold)),
+      );
+}
+
+class DeviceGuidePage extends StatelessWidget {
+  const DeviceGuidePage({super.key});
+
+  @override
+  Widget build(BuildContext context) => Scaffold(
+        appBar: AppBar(title: const Text('DEVICE GUIDE'), backgroundColor: bg),
+        body: ListView(padding: const EdgeInsets.all(16), children: [
+          const Text('DPI & HUD SETUP GUIDE',
+              style: TextStyle(color: red, fontWeight: FontWeight.bold, fontSize: 22)),
+          const SizedBox(height: 8),
+          const Text('These are safe starting points, not guaranteed best settings. Phone models and game updates can change results.'),
+          _section('1. DPI / Display size',
+              'Start with your phone default DPI. If you want to experiment, change only one step at a time using your phone settings. Write down the original value first and restore it if text or icons become too small. Do not use extreme DPI values.'),
+          _section('2. HUD layout',
+              'Keep the fire button where your thumb can reach it comfortably. Leave enough space between fire, scope, jump and crouch buttons to avoid accidental taps. Use the in-game HUD editor and test in Training mode.'),
+          _section('3. Sensitivity setup',
+              'Start with a moderate sensitivity. Adjust General and Red Dot first, then test 2x, 4x and Sniper separately. Increase or decrease in small steps instead of changing every slider at once.'),
+          _section('4. Low-end phone',
+              'Use smooth graphics if available, close background apps, keep enough free storage and avoid overheating. Prefer a simple HUD with reachable buttons.'),
+          _section('5. Mid-range phone',
+              'Begin with balanced graphics and a comfortable HUD. Test sensitivity for several minutes and make small changes based on control.'),
+          _section('6. High-end phone',
+              'Use a stable frame-rate option supported by your device. Keep touch controls comfortable and avoid changing DPI unless you understand how to restore the original setting.'),
+          _section('7. Practice checklist',
+              '• Test one change at a time\n• Practice in the in-game Training Ground\n• Keep a note of settings that feel comfortable\n• Never share your account password or install unknown config/APK files'),
+          const SizedBox(height: 12),
+          const Text('Note: This guide does not modify Free Fire settings automatically. Make changes only through your phone settings or the game HUD editor.',
+              style: TextStyle(color: Colors.orange)),
+        ]),
+      );
+
+  Widget _section(String title, String body) => Container(
+        margin: const EdgeInsets.only(top: 12),
+        padding: const EdgeInsets.all(16),
+        decoration: BoxDecoration(color: panel, borderRadius: BorderRadius.circular(14),
+            border: Border.all(color: red.withOpacity(.25))),
+        child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+          Text(title, style: const TextStyle(color: red, fontSize: 17, fontWeight: FontWeight.bold)),
+          const SizedBox(height: 8),
+          Text(body, style: const TextStyle(height: 1.45)),
+        ]),
       );
 }
