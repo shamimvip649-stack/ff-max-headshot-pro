@@ -250,14 +250,29 @@ class _AimTrainingPageState extends State<AimTrainingPage> {
             decoration: BoxDecoration(color: const Color(0xFF191919), borderRadius: BorderRadius.circular(16),
                 border: Border.all(color: red.withOpacity(.5))),
             child: LayoutBuilder(builder: (context, constraints) {
-              return Stack(children: [
-                const Center(child: Text('AIM PRACTICE AREA', style: TextStyle(color: Colors.white24, letterSpacing: 2))),
-                if (running)
-                  Positioned(
-                    left: targetX * (constraints.maxWidth - 58),
-                    top: targetY * (constraints.maxHeight - 58),
-                    child: GestureDetector(
-                      onTap: hitTarget,
+              final left = targetX * (constraints.maxWidth - 58);
+              final top = targetY * (constraints.maxHeight - 58);
+              return GestureDetector(
+                behavior: HitTestBehavior.opaque,
+                onTapDown: (details) {
+                  if (!running) return;
+                  final p = details.localPosition;
+                  final isHit = p.dx >= left && p.dx <= left + 58 && p.dy >= top && p.dy <= top + 58;
+                  setState(() {
+                    attempts++;
+                    if (isHit) {
+                      hits++;
+                      reactionTotalMs += DateTime.now().difference(targetShownAt).inMilliseconds;
+                    }
+                    moveTarget();
+                  });
+                },
+                child: Stack(children: [
+                  const Center(child: Text('AIM PRACTICE AREA', style: TextStyle(color: Colors.white24, letterSpacing: 2))),
+                  if (running)
+                    Positioned(
+                      left: left,
+                      top: top,
                       child: Container(
                         width: 58, height: 58,
                         decoration: BoxDecoration(shape: BoxShape.circle, color: red.withOpacity(.18),
@@ -265,11 +280,11 @@ class _AimTrainingPageState extends State<AimTrainingPage> {
                         child: const Icon(Icons.gps_fixed, color: red, size: 32),
                       ),
                     ),
-                  ),
-                if (!running)
-                  Center(child: Text(finished ? 'PRACTICE COMPLETE' : 'READY TO PRACTICE',
-                      style: const TextStyle(color: Colors.white70, fontWeight: FontWeight.bold))),
-              ]);
+                  if (!running)
+                    Center(child: Text(finished ? 'PRACTICE COMPLETE' : 'READY TO PRACTICE',
+                        style: const TextStyle(color: Colors.white70, fontWeight: FontWeight.bold))),
+                ]),
+              );
             }),
           ),
           const SizedBox(height: 16),
